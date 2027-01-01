@@ -66,13 +66,47 @@ Get the latest pre-built packages from the [Releases page](https://github.com/z2
 
 Verify downloads against the attached `SHA256SUMS.txt`.
 
-### Quick Start
+### Server Installation & Setup
 
-1. **Run the server** (`AgentsServer`) on each machine you control — see [server/README.md](server/README.md).
-2. **Open Master Of Project** on macOS, Windows, or Android.
-3. **Add your server URL and access token** (over LAN or Tailscale).
-4. **Configure your agents or custom relays** under **Settings → My Agents**.
-5. *(Optional)* Add `wakeSshHost` and `wakeWslDistro` to a sleeping WSL2 profile in your local settings to enable the one-click wake button.
+The desktop/mobile app connects to a self-hosted **server** running on each machine where your agents and files live. Native Windows server hosting is not supported — on Windows, run the server inside **WSL2 Ubuntu**.
+
+#### 1. Prerequisites (on the server machine)
+
+- **OS**: Linux (with `systemctl --user`), WSL2 Ubuntu, or Apple Silicon macOS.
+- **Tools**: **Node.js 22.14+**, [`uv`](https://docs.astral.sh/uv/getting-started/installation/), and `tmux`.
+  - macOS: `brew install node uv tmux`
+  - Ubuntu / WSL2: install Node.js 22+, `uv`, and `sudo apt install -y tmux`
+
+#### 2. Install the Master Of Project Server (Recommended — full features)
+
+Run as your normal user (without `sudo`):
+
+```sh
+git clone https://github.com/z2964141870-debug/Master-Of-Project.git
+cd Master-Of-Project/server
+./install.sh
+```
+
+The installer sets up an isolated Python environment, starts the server (default port **7850**), and prints your URL and access token.
+
+- Show your token again: `./install.sh --show-token`
+- Update later: `git pull --ff-only && ./install.sh`
+- *Alternative (base compatibility only)*: `npm install -g agentsdock` installs the original upstream server — basic chat works, **but** Unified Relay Hub (`relay_hub_v1`), Antigravity integration, Machine Management extensions, and `plain_replies_v1` require the source install above.
+
+#### 3. Windows / WSL2 Notes
+
+- Run the commands above inside **WSL2 Ubuntu** (not PowerShell/CMD).
+- Enable `systemd` in WSL2 and keep your access restricted to LAN or **Tailscale**.
+- *(Optional)* Add `vmIdleTimeout=1800000` and `instanceIdleTimeout=1800000` in `%USERPROFILE%\.wslconfig` (30-minute idle sleep), then add `wakeSshHost` and `wakeWslDistro` to the server profile in your local client settings to enable one-click wake.
+
+#### 4. Connect the App & Configure Agents
+
+1. Open **Master Of Project** on macOS, Windows, or Android.
+2. Enter the server address (**do not** use `127.0.0.1` from a phone/other machine — use your LAN or Tailscale IP) and paste the token from `./install.sh --show-token`.
+3. Install/sign in to agent CLIs on the server, **or** add your custom API relays directly under **Settings → My Agents → Unified Relay Hub**.
+4. **Security**: Never expose port `7850` directly to the public internet. Use localhost, private LAN, or Tailscale.
+
+For full server reference, see [server/README.md](server/README.md).
 
 ### Build from Source
 
@@ -120,13 +154,47 @@ cd ../server
 
 下载后可用附件中的 `SHA256SUMS.txt` 校验完整性。
 
-### 快速上手
+### 服务端安装与接入教程
 
-1. 在你控制的机器上部署并启动后端服务（参考 [server/README.md](server/README.md)）。
-2. 打开 **Master Of Project** 客户端（macOS / Windows / Android）。
-3. 填入局域网或 Tailscale 地址与访问令牌完成连接。
-4. 在 **设置 → My Agents** 中配置官方登录或自建中转站。
-5. *(可选)* 给允许空闲休眠的 WSL2 配置添加本地 `wakeSshHost` / `wakeWslDistro`，即可启用一键唤醒。
+桌面端和手机端都需要连接到一台运行**服务端**的机器（代码、终端和 Agent CLI 都跑在服务端上）。Windows 本机不直接跑服务端，**请在 WSL2 Ubuntu 里安装**。
+
+#### 1. 准备环境（只在跑 Agent 的机器上装）
+
+- **系统**：Linux（支持 `systemctl --user`）、WSL2 Ubuntu 或 Apple Silicon macOS。
+- **工具**：**Node.js 22.14+**、[`uv`](https://docs.astral.sh/uv/getting-started/installation/)、`tmux`。
+  - macOS：`brew install node uv tmux`
+  - Ubuntu / WSL2：装好 Node.js 22+ 和 `uv`，再运行 `sudo apt install -y tmux`
+
+#### 2. 一键安装 Master Of Project 服务端（推荐，功能完整）
+
+用普通用户运行（**不要加 `sudo`**）：
+
+```sh
+git clone https://github.com/z2964141870-debug/Master-Of-Project.git
+cd Master-Of-Project/server
+./install.sh
+```
+
+脚本会自动创建独立 Python 环境并启动服务（默认端口 **7850**），完成后会打印**服务地址**和**访问令牌（Token）**。
+
+- 忘记令牌时重新查看：`./install.sh --show-token`
+- 以后升级服务端：`git pull --ff-only && ./install.sh`
+- *备选说明*：也可以用上游官方命令 `npm install -g agentsdock` 装原版基础服务端，但**大一统中转站管理、机器管理扩展、Antigravity 和「先说人话」规则**需要用上面源码脚本安装才会生效。
+
+#### 3. Windows / WSL2 服务端说明
+
+- 上面三条命令请直接进 **WSL2 Ubuntu** 终端里运行，不要在 PowerShell/CMD 里跑。
+- 跨设备连接请用局域网 IP 或 **Tailscale** 内网地址。
+- *(可选)* 如果希望 WSL2 空闲 30 分钟再休眠，可在 Windows `C:\Users\<你的用户名>\.wslconfig` 里设置 `vmIdleTimeout=1800000` 和 `[general]` 下的 `instanceIdleTimeout=1800000`；在客户端配置中可选填 `wakeSshHost` 与 `wakeWslDistro` 即可启用一键「复活 WSL2」。
+
+#### 4. 连接客户端并配置 Agent
+
+1. 打开 macOS、Windows 或 Android 上的 **Master Of Project**。
+2. 填入**服务地址**（手机/其他电脑连接时**不要填 `127.0.0.1`**，要填局域网或 Tailscale IP）和刚才拿到的 **Token**。
+3. 在服务器上安装并登录需要的 Agent CLI，或者直接进客户端 **设置 → My Agents → 中转站管理（大一统）** 新增自己的 API 中转站。
+4. **安全提醒**：千万不要把 `7850` 端口直接暴露到公网，只通过本机、局域网或 Tailscale 访问。
+
+更详细的实例管理与故障排查见 [server/README.md](server/README.md)。
 
 ---
 
