@@ -25,9 +25,17 @@
     ·
     <a href="https://github.com/z2964141870-debug/Master-Of-Project/releases/latest">Downloads / 下载</a>
     ·
-    <a href="#copyright-license--legal-notices">License &amp; Attribution / 版权与许可</a>
+    <a href="#standing-on-the-shoulders-of-giants--致敬与灵感来源">Acknowledgements / 致敬</a>
+    ·
+    <a href="#copyright-license--legal-notices">License / 版权与许可</a>
   </p>
 </div>
+
+> **IMPORTANT — Extension of AgentsDock / 声明：本项目是 AgentsDock 的开源扩展版本**
+>
+> **Master Of Project** is a **personal open-source extension and derivative build** of **[AgentsDock](https://github.com/ZhengyiLuo/AgentsDock)** by **Zhengyi Luo** and contributors (Apache License 2.0). All credit for the original architecture, desktop/mobile UI foundation, self-hosted server, workspace editor, and Team Hub belongs to **AgentsDock** and the open-source projects acknowledged below. **Please visit and star the original [AgentsDock](https://github.com/ZhengyiLuo/AgentsDock) repository first!**
+>
+> **Master Of Project** 是基于 **[AgentsDock](https://github.com/ZhengyiLuo/AgentsDock)**（原作者：**Zhengyi Luo** 及贡献者，Apache-2.0 协议）的**个人开源扩展与二次开发整合版**，并非原创替代或抄袭。核心架构、桌面与移动端基础界面、自托管服务端、工作区编辑器及团队网络全部归功于上游 **AgentsDock** 与下列优秀开源项目。**请优先前往原仓库 [AgentsDock](https://github.com/ZhengyiLuo/AgentsDock) 点亮 Star 支持原作者！**
 
 ---
 
@@ -119,6 +127,24 @@ cd ../server
 3. 填入局域网或 Tailscale 地址与访问令牌完成连接。
 4. 在 **设置 → My Agents** 中配置官方登录或自建中转站。
 5. *(可选)* 给允许空闲休眠的 WSL2 配置添加本地 `wakeSshHost` / `wakeWslDistro`，即可启用一键唤醒。
+
+---
+
+<a id="standing-on-the-shoulders-of-giants--致敬与灵感来源"></a>
+
+## Standing on the Shoulders of Giants / 致敬与灵感来源
+
+This project is proudly a "shoulders-of-giants" mashup standing on awesome open-source work. Huge respect and gratitude to every author and maintainer below:
+
+本项目是站在众多优秀开源项目肩膀上的“大杂烩”个人整合版，向以下全部原作者与维护者致敬：
+
+| Project / 项目 | Authors & License / 作者与协议 | Role / 致敬与借鉴内容 |
+| --- | --- | --- |
+| **[AgentsDock](https://github.com/ZhengyiLuo/AgentsDock)** | **Zhengyi Luo** & contributors · Apache-2.0 | **Upstream foundation / 核心上游底座**：desktop, mobile, server, workspace editor, streaming PDF/image preview, Team Hub, and security architecture. |
+| **[roc-no-ai-slop-zh](https://github.com/RocStone/roc-no-ai-slop-zh)** | Peter Yang, norangehere, RocStone · MIT | Inspiration for the concise, conclusion-first Chinese reply guidelines (`plain_replies_v1`). No skill package bundled. |
+| **CC Switch** | Respective upstream authors | Inspiration for multi-provider relay switching workflow and read-only local database interoperability. |
+| **LocalSend** | Respective upstream authors | Inspiration for the planned Tailnet/LAN artifact drop UX (design spec). |
+| **Open-Source Ecosystem** | Respective licenses | Electron, React, Vite, CodeMirror 6, KaTeX, Expo, **SwiftTerm** (MIT), FastAPI, Tailscale, and the supported agent CLIs. |
 
 ---
 
