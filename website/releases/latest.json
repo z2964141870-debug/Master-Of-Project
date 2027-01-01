@@ -1,0 +1,21 @@
+{
+  "version": "0.2.12",
+  "published_at": "2026-08-24T16:38:07Z",
+  "notes_url": "https://github.com/ZhengyiLuo/AgentsDock-Releases/releases/tag/v0.2.12",
+  "platforms": {
+    "macos": {
+      "available": true,
+      "filename": "AgentsDock-0.2.12-mac-universal.dmg",
+      "url": "https://github.com/ZhengyiLuo/AgentsDock-Releases/releases/download/v0.2.12/AgentsDock-0.2.12-mac-universal.dmg",
+      "sha256": "5cc0391ff619a1289a2e106ccd347a4a51e46bb02b733c47f0ad8d3905e476be",
+      "label": "Universal macOS build for Apple silicon and Intel, signed with Developer ID and notarized by Apple."
+    },
+    "linux": {
+      "available": true,
+      "filename": "AgentsDock-0.2.12-linux-x86_64.AppImage",
+      "url": "https://github.com/ZhengyiLuo/AgentsDock-Releases/releases/download/v0.2.12/AgentsDock-0.2.12-linux-x86_64.AppImage",
+      "sha256": "72f9f6fb1e0bd9c8b8d54da825ed582fea747d8bb12ab7f16def73b4fb552ce9",
+      "label": "Linux x64 AppImage with automatic stable updates; a portable tarball is also available in the release notes."
+    }
+  }
+}

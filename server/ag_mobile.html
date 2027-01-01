@@ -1,0 +1,88 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AgentsDock AG</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:720px;padding:20px 16px 40px;background:#f4f6fb;color:#1a2541;font:16px/1.55 system-ui}header,form,.row{display:flex;gap:9px;align-items:center}header{justify-content:space-between}h1{font-size:20px}small{color:#596682}button,input,select,textarea{font:inherit;border:1px solid #cdd4e4;border-radius:12px;padding:10px 12px;min-width:0;background:white;color:inherit}button{cursor:pointer;white-space:nowrap}button.primary{background:#344eca;color:white;border-color:#344eca}button:disabled{opacity:.55}input,textarea,select{width:100%}section{margin:14px 0;display:grid;gap:12px}article{padding:12px 15px;border-radius:16px;background:white;white-space:pre-wrap;overflow-wrap:anywhere}article.me{background:#dfe6ff;margin-left:10%}article b{display:block;font-size:12px;color:#4259ae;margin-bottom:5px}#status{font-size:14px;color:#465481;overflow-wrap:anywhere}#messages{display:grid;gap:10px;max-height:46vh;overflow:auto}textarea{resize:vertical}#send{align-items:end}[hidden]{display:none!important}
+</style>
+<header><h1>AgentsDock <span style="color:#455ddd">AG</span></h1><button hidden id="logout">断开</button></header>
+<div id="status" role="status">连接私网服务</div>
+<section id="login"><small>使用定制服务端令牌。请确认地址属于你的 Tailscale 设备。页面仅在内存中保留令牌，刷新后需重新输入。</small>
+<form id="auth"><input id="key" autocomplete="off" type="password" placeholder="服务端令牌" required><button class="primary">连接</button></form></section>
+<section id="panel" hidden>
+<div class="row"><select id="session" aria-label="会话"></select><button id="refresh">刷新</button></div>
+<div id="new"><select id="provider" aria-label="Agent"></select><select aria-label="模型" id="model"></select><input id="dir" placeholder="项目绝对路径" aria-label="远程目录"></div>
+<div id="messages"></div>
+<form id="send"><textarea rows="2" placeholder="发送消息" required id="prompt"></textarea><button class="primary" id="submit">发送</button></form>
+<small>轻量版支持文本对话。工具授权、文件及中转站配置请用桌面客户端处理。</small></section>
+<script nonce="__NONCE__">
+'use strict';
+const $=id=>document.getElementById(id),statusLine=s=>$('status').textContent=s;
+let auth='',epoch=0,sessions=[],catalog={},timer,owner=0;
+async function api(route,data){
+ const r=await fetch('/api/'+route,{method:data?'POST':'GET',cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+ if(!r.ok)throw Error(r.status===401?'请检查服务端令牌':'请求失败 '+r.status+'，请检查项目目录、模型和登录状态。');
+ return r.json()
+}
+function message(title,value,me=false){
+ const row=document.createElement('article'),b=document.createElement('b');b.textContent=title;row.className=me?'me':'';row.append(b,document.createTextNode(value));$('messages').append(row)
+}
+function models(){
+ const [id,custom]=$('provider').value.split(':');const info=catalog[id]||{};
+ const list=custom?info.custom_provider:info;
+ $('model').replaceChildren(new Option('默认模型',''));
+ for(const m of list?.models||[])if(m.value&&!m.locked)$('model').add(new Option(m.label||m.value,m.value))
+}
+async function refresh(id){
+ const k=++epoch;clearTimeout(timer);
+ const items=(await api('sessions?summary=true')).sessions.filter(s=>!s.archived);
+ if(k!==epoch)return;sessions=items;
+ $('session').replaceChildren(new Option('＋ 新建会话',''));
+ for(const s of sessions)$('session').add(new Option(s.title+' · '+s.backend,s.id));
+ $('session').value=id||'';await view()
+}
+async function view(){
+ const id=$('session').value,k=++epoch;clearTimeout(timer);$('new').hidden=!!id;$('messages').replaceChildren();
+ if(!id){statusLine('新建会话');return}
+ const x=await api('sessions/'+encodeURIComponent(id)+'?limit=120');if(k!==epoch)return;
+ for(const e of x.events){
+ if(e.type==='turn_started'&&(e.display_prompt||e.prompt))message('我',e.display_prompt||e.prompt,true);
+ if(e.type==='assistant_text'&&e.text)message(x.session.backend,e.text);
+ if(e.type==='error')message('提示',e.message||'请检查客户端')
+ }
+ $('messages').scrollTop=$('messages').scrollHeight;
+ const running=(await api('health')).active?.includes(id);if(k!==epoch)return;
+ statusLine(running?'正在运行，审批请回到桌面端':x.session.cwd);
+ if(running)timer=setTimeout(()=>view().catch(fail),3500)
+}
+function fail(e){statusLine(e.message)}
+$('logout').onclick=()=>{auth='';location.reload()};
+$('auth').onsubmit=async e=>{
+ e.preventDefault();auth=$('key').value.trim();$('key').value='';statusLine('连接中…');
+ try{
+ const h=await api('health');$('dir').value=h.default_cwd||'';$('login').hidden=true;$('panel').hidden=false;$('logout').hidden=false;
+ $('provider').replaceChildren(new Option('Antigravity','antigravity'));models();
+ await refresh('');
+ catalog=(await api('runtime/catalog')).backends;
+ for(const [id,name] of [['opencode','OpenCode'],['codex','Codex'],['claude','Claude Code'],['gemini','Gemini']]){
+ const c=catalog[id];if(c?.custom_provider?.available && c.custom_provider.configured)$('provider').add(new Option(name+' · 自定义 API',id+':custom'));
+ if(c?.available && c.native_credentials_present)$('provider').add(new Option(name,id))}
+ models()
+ }catch(err){fail(err)}
+};
+$('session').onchange=()=>view().catch(fail);$('provider').onchange=models;
+$('refresh').onclick=()=>refresh($('session').value).catch(fail);
+$('send').onsubmit=async e=>{
+ e.preventDefault();const prompt=$('prompt').value.trim();if(!prompt||$('submit').disabled)return;
+ $('submit').disabled=true;$('session').disabled=true;$('refresh').disabled=true;
+ try{
+ let id=$('session').value;
+ if(!id){
+ const [backend,custom]=$('provider').value.split(':');
+ if(!$('dir').value.startsWith('/'))throw Error('请输入项目的绝对路径');
+ const s=(await api('sessions',{backend,model:$('model').value||null,cwd:$('dir').value,title:prompt.slice(0,40),...(custom?{[backend==='codex'?'codex_provider':'provider_connection']:'custom'}:{})})).session;
+ id=s.id;$('session').add(new Option(s.title,id));$('session').value=id;$('new').hidden=true
+ }
+ await api('sessions/'+encodeURIComponent(id)+'/turns',{prompt,client_capabilities:['gemini_acp_v1']});
+ $('prompt').value='';await refresh(id)
+ }catch(err){fail(err)}finally{$('submit').disabled=false;$('session').disabled=false;$('refresh').disabled=false}
+};
+</script></html>
