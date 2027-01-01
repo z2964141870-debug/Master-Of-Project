@@ -54,6 +54,96 @@
 - **On-Demand Remote WSL2 Wake** — Optionally configure `wakeSshHost` and `wakeWslDistro` per server profile so sleeping WSL2 hosts can be revived with one click (or automatically on switch). No personal hosts are hardcoded.
 - **Plain-Language Replies (`plain_replies_v1`)** — Concise, conclusion-first Chinese reply guidelines inspired by [roc-no-ai-slop-zh](https://github.com/RocStone/roc-no-ai-slop-zh) (MIT). Expand details only when you ask.
 
+### Architecture at a Glance
+
+```mermaid
+flowchart LR
+  subgraph Clients["Clients (macOS · Windows · Android)"]
+    UI["Master Of Project UI\nWorkspace · Reader · Relay Hub · Machine Mgmt"]
+  end
+
+  subgraph Net["Private Network"]
+    TS["LAN / Tailscale\n(No public port exposure)"]
+  end
+
+  subgraph Server["Self-Hosted Server (Linux · WSL2 · macOS)"]
+    API["FastAPI Server\n:7850 + Token Auth"]
+    Relay["Unified Relay Hub\n0600 store · probe · apply"]
+    Caretaker["Machine Caretaker Layer\nRead-only dossiers · Telemetry · Handoff"]
+    Wake["On-Demand Wake\n(optional SSH / WSL2)"]
+  end
+
+  subgraph Agents["Agent Backends"]
+    CLIs["Claude Code · Codex · Antigravity\nCursor · OpenCode · Gemini"]
+  end
+
+  UI <--> TS <--> API
+  API --> Relay
+  API --> Caretaker
+  UI -. "Revive WSL2" .-> Wake
+  API --> CLIs
+```
+
+### Feature Deep-Dives (Click to Expand)
+
+<details>
+<summary><strong>1. Machine Caretaker System — Read-Only Governance &amp; Cross-Agent Continuity</strong></summary>
+
+Designed for people who leave real projects and training runs on remote machines and want an AI assistant that **helps inspect without breaking anything**.
+
+- **Read-only project &amp; environment dossiers**: Scans projects, Python/virtual environments, GPU availability, and disk headroom without modifying research folders, legacy environments, or live jobs.
+- **4-file memory handoff**: Keeps structured, concise caretaker notes separated into goal, current state, rules/redlines, and history — making it easy to hand work off cleanly between sessions or agents.
+- **Fail-closed, non-self-approval governance**: Caretaker agents survey, index, and propose plans; they do **not** self-approve destructive edits or silently alter protected directories.
+- **5-gate controlled execution model (verified drill)**: Separates execution behind preview → SHA256 plan approval &amp; drift guard → atomic snapshot → protected-path refusal &amp; auto-rollback → idempotent rollback.
+- **Cross-Agent continuation (`Switch Agent`)**: Switch a conversation from one agent/model to another while carrying forward concise context and reply-style rules.
+
+</details>
+
+<details>
+<summary><strong>2. Multi-Machine Telemetry &amp; Cross-Machine Workload Recommendations</strong></summary>
+
+One panel to keep tabs on multiple GPU boxes, laptops, and WSL2 workstations:
+
+- **NVIDIA &amp; AMD/WSL2 telemetry**: Displays CPU, RAM, GPU/VRAM utilization, disk space, and active processes per host.
+- **Honest status reporting**: When a host is sleeping, unreachable, or missing a metric, the panel explicitly reports it as unavailable or degraded instead of showing misleading zeros or assuming a training run crashed.
+- **Cross-machine task suggestions**: Offers practical guidance across connected machines — distinguishing CUDA GPU training hosts, AMD/simulation/compute nodes, and light dev or archiving machines.
+- **Quick machine switching**: Jump between server profiles from the top bar without losing your reading or chat context.
+
+</details>
+
+<details>
+<summary><strong>3. Unified Relay Hub &amp; CC Switch Interoperability</strong></summary>
+
+Stop juggling scattered config files across CLIs:
+
+- **In-app CRUD, live probe &amp; one-click apply**: Manage custom API relay profiles for **Claude Code**, **Codex**, **OpenCode**, and **Gemini** directly under **Settings → My Agents → Unified Relay Hub**.
+- **Server-side credential isolation**: Secrets live in an atomic `0700`/`0600` store on the server. When editing a profile, leaving the API key blank preserves the existing stored key.
+- **Safety guards**: Explicit confirmation (`confirm_http`) before applying non-HTTPS relay endpoints; live connectivity probing before switching.
+- **Protocol clarity**: Codex CLI natively speaks OpenAI `/v1/responses`; OpenCode supports `chat_completions`, `responses`, and `anthropic`.
+- **CC Switch read-only interop**: Safely reads existing CC Switch databases via read-only snapshot interop so you can switch existing profiles without corrupting upstream state.
+
+</details>
+
+<details>
+<summary><strong>4. Remote Scientific Reading Experience (Images · PDFs · READMEs)</strong></summary>
+
+Read plots, papers, and repository docs directly off remote servers without downloading them first:
+
+- **Markdown &amp; README viewer**: Renders remote relative images, math formulas (**KaTeX**), and a collapsible **table-of-contents (TOC) outline** for long research READMEs.
+- **Image viewer**: Supports **25%–500% zoom**, scroll-wheel zoom, **drag-to-pan**, one-click **Fit reset**, and TIFF images — ideal for inspecting high-res figures and ablation plots.
+- **Streaming PDF viewer**: Built on the upstream AgentsDock streaming reader so long papers open smoothly over LAN or Tailscale.
+
+</details>
+
+<details>
+<summary><strong>5. On-Demand Remote WSL2 Wake &amp; Plain-Language Replies (<code>plain_replies_v1</code>)</strong></summary>
+
+- **Wake sleeping WSL2 hosts**: Optionally configure `wakeSshHost` and `wakeWslDistro` per server profile in your local client settings. Clicking **Revive WSL2** (or switching to an offline/retrying WSL2 host, throttled to once per 30s) wakes it remotely via SSH. No personal hosts or IPs are hardcoded in the repository.
+- **Recommended idle tuning**: Setting `vmIdleTimeout=1800000` (under `[wsl2]`) and `instanceIdleTimeout=1800000` (under `[general]`) in `%USERPROFILE%\.wslconfig` keeps WSL2 alive for 30 minutes before sleeping.
+- **Plain-language replies (`plain_replies_v1`)**: Inspired by [roc-no-ai-slop-zh](https://github.com/RocStone/roc-no-ai-slop-zh) (MIT), server-side reply rules guide agents to give short, conclusion-first answers without fluff — expand technical detail only when you ask. Backward-compatible with legacy style markers.
+
+</details>
+
 ### Downloads
 
 Get the latest pre-built packages from the [Releases page](https://github.com/z2964141870-debug/Master-Of-Project/releases/latest):
@@ -108,7 +198,8 @@ The installer sets up an isolated Python environment, starts the server (default
 
 For full server reference, see [server/README.md](server/README.md).
 
-### Build from Source
+<details>
+<summary><strong>Build from Source (Desktop &amp; Server tests)</strong></summary>
 
 Requires Git, **Node.js 24**, and **pnpm 11.9.0** (`electron/`), plus Python 3.10+ (`server/`).
 
@@ -124,6 +215,8 @@ pnpm build
 cd ../server
 .venv/bin/python -m unittest discover -s tests -p "test_*.py"
 ```
+
+</details>
 
 ---
 
@@ -141,6 +234,95 @@ cd ../server
 - **远端科研阅读体验**：无需提前下载，直接流畅预览远端服务器上的图片、PDF 和 README。支持**图片缩放拖拽（25%–500% / 滚轮缩放 / 适配窗口）**和可收起的 **README 目录大纲**。
 - **WSL2 按需唤醒**：支持在本地服务器配置中可选填写 `wakeSshHost` 与 `wakeWslDistro`，WSL2 休眠时支持一键「复活 WSL2」或切换时自动唤醒。源码中不含任何个人主机信息。
 - **先说人话（`plain_replies_v1`）**：参考 [roc-no-ai-slop-zh](https://github.com/RocStone/roc-no-ai-slop-zh)（MIT）编写的精简回复规则，日常问题先给结论，追问再展开细节。
+
+### 架构总览
+
+```mermaid
+flowchart LR
+  subgraph Clients["客户端（macOS · Windows · Android）"]
+    UI["Master Of Project 界面\n工作台 · 阅读器 · 中转站 · 机器管理"]
+  end
+
+  subgraph Net["私有网络"]
+    TS["局域网 / Tailscale\n（不暴露公网端口）"]
+  end
+
+  subgraph Server["自托管服务端（Linux · WSL2 · macOS）"]
+    API["FastAPI 服务端\n:7850 + Token 鉴权"]
+    Relay["大一统中转站\n0600 隔离存储 · 测活 · 一键应用"]
+    Caretaker["大管家只读层\n环境档案 · 硬件遥测 · 交接记录"]
+    Wake["按需唤醒\n（可选 SSH / WSL2）"]
+  end
+
+  subgraph Agents["Agent 后端"]
+    CLIs["Claude Code · Codex · Antigravity\nCursor · OpenCode · Gemini"]
+  end
+
+  UI <--> TS <--> API
+  API --> Relay
+  API --> Caretaker
+  UI -. "复活 WSL2" .-> Wake
+  API --> CLIs
+```
+
+### 功能详解（点击展开）
+
+<details>
+<summary><strong>1. 机器大管家体系 — 只读治理、交接与跨 Agent 接力</strong></summary>
+
+专为“远端机器上跑着真实项目和训练任务、不希望 AI 乱动环境”的场景设计：
+
+- **只读项目与环境档案**：摸底远端项目目录、虚拟环境、显卡和磁盘余量，不碰已有研究目录、旧环境或运行中的任务。
+- **四文件记忆交接**：把目标、现状、规则红线和历史记录拆成简洁清晰的结构化笔记，跨会话、跨 Agent 交接不再丢上下文。
+- **只读审查与不自批治理**：大管家默认只做调查、建索引和提方案，禁止自己审批高风险改动，也不静默写入受保护目录。
+- **五道门控安全执行模型（已完成沙箱演练）**：按「预览 → 计划 SHA256 审批与漂移校验 → 原子快照 → 禁区拦截与出错自动回滚 → 幂等一键回滚」隔离风险。
+- **跨 Agent 无缝接力（更换 Agent）**：在会话中随时切换其他 Agent/模型，自动带走精简上下文与回复风格约束。
+
+</details>
+
+<details>
+<summary><strong>2. 多机监控与跨机任务建议</strong></summary>
+
+在一个界面里统一查看多台 GPU 主机、笔记本与 WSL2 开发机：
+
+- **NVIDIA 与 AMD/WSL2 遥测**：查看各机 CPU、内存、GPU/显存占用、磁盘与关键进程状态。
+- **诚实报错不瞎猜**：机器休眠、断联或某项指标采集不到时，直接标明“不可用 / 降级”，绝不显示假 0 或乱判训练崩溃。
+- **跨机任务建议**：结合各机真实硬件状态给出分工提示（区分 CUDA 训练机、AMD/仿真算力机、轻量开发与归档机）。
+- **顶部快速切机**：多台服务器间一键切换，尽量保留当前阅读与对话上下文。
+
+</details>
+
+<details>
+<summary><strong>3. 大一统中转站管理与 CC Switch 兼容</strong></summary>
+
+告别在各种配置文件里来回改 Base URL 和 Key：
+
+- **应用内全流程管理**：在 **设置 → My Agents → 中转站管理（大一统）** 直接新增、编辑、删除、测活、一键应用 **Claude Code / Codex / OpenCode / Gemini** 的自定义中转站。
+- **服务端密钥隔离**：凭证以 `0700`/`0600` 原子文件保存在服务端；编辑配置时**留空密钥会自动保留旧 Key**。
+- **安全与协议提示**：明文 HTTP 中转地址需显式确认（`confirm_http`）；同时明确 Codex CLI 原生仅支持 OpenAI `/v1/responses`，OpenCode 支持 `chat_completions`、`responses`、`anthropic`。
+- **只读兼容 CC Switch**：通过只读快照安全读取已有 CC Switch 数据库，不破坏原有数据。
+
+</details>
+
+<details>
+<summary><strong>4. 远端科研阅读体验（图片 · PDF · README）</strong></summary>
+
+不用把文件下载到本地，直接流畅看远端服务器上的实验图、论文和文档：
+
+- **Markdown / README 阅读**：原生渲染远端相对路径图片与 **KaTeX** 数学公式，新增可收起的 **目录大纲（TOC）**，长篇 README 跳转更省心。
+- **图片预览器**：支持 **25%–500% 缩放**、滚轮缩放、**鼠标拖拽平移**、一键**适配窗口**及 TIFF 格式，看消融图和高分图更顺手。
+- **流式 PDF 阅读器**：继承自上游 AgentsDock 的流式预览能力，在局域网或 Tailscale 下顺滑翻阅论文。
+
+</details>
+
+<details>
+<summary><strong>5. WSL2 按需复活与「先说人话」规则（<code>plain_replies_v1</code>）</strong></summary>
+
+- **一键复活 WSL2**：可在本地客户端配置中为 WSL2 服务器可选填写 `wakeSshHost` 与 `wakeWslDistro`。休眠时可点侧边栏或机器管理页的 **「复活 WSL2」**，切换遇到离线时也会按 30 秒冷却自动唤醒。仓库源码不含任何个人主机信息。
+- **建议空闲时长调优**：在 Windows `C:\Users\<你的用户名>\.wslconfig` 中设置 `[wsl2]` 下 `vmIdleTimeout=1800000` 和 `[general]` 下 `instanceIdleTimeout=1800000`，让 WSL2 空闲 30 分钟再休眠。
+- **先说人话（<code>plain_replies_v1</code>）**：灵感源自 [roc-no-ai-slop-zh](https://github.com/RocStone/roc-no-ai-slop-zh)（MIT），约束 Agent 先给结论、少堆数字和废话，你要看细节再展开；并向后兼容旧版风格标记。
+
+</details>
 
 ### 下载安装
 
@@ -195,6 +377,26 @@ cd Master-Of-Project/server
 4. **安全提醒**：千万不要把 `7850` 端口直接暴露到公网，只通过本机、局域网或 Tailscale 访问。
 
 更详细的实例管理与故障排查见 [server/README.md](server/README.md)。
+
+<details>
+<summary><strong>从源码构建与运行测试（开发者可选）</strong></summary>
+
+需要 Git、**Node.js 24**、**pnpm 11.9.0**（`electron/`）以及 Python 3.10+（`server/`）。
+
+```sh
+# 桌面端（macOS / Windows / Linux）
+cd electron
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm build
+
+# 服务端单元测试
+cd ../server
+.venv/bin/python -m unittest discover -s tests -p "test_*.py"
+```
+
+</details>
 
 ---
 
